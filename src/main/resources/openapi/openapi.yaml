@@ -1,0 +1,214 @@
+openapi: 3.0.3
+info:
+  title: Low-Code QA Platform API
+  description: REST API платформы автоматизации интеграционного тестирования API и БД
+  version: 1.0.0
+servers:
+  - url: http://localhost:8081
+    description: Локальный сервер разработки
+
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+  schemas:
+    StartRequest:
+      type: object
+      properties:
+        triggerSource:
+          type: string
+          enum: [Manual, GitLab_CI, Scheduler]
+          default: Manual
+        variables:
+          type: object
+          additionalProperties: true
+          example:
+            baseUrl: "https://httpbin.org"
+    StatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [CREATED, RUNNING, WAITING_SLA, SUCCESS, FAILED]
+    ExecutionView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        suiteId:
+          type: string
+          format: uuid
+        triggerSource:
+          type: string
+        status:
+          type: string
+          enum: [CREATED, RUNNING, WAITING_SLA, SUCCESS, FAILED]
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+    ExecutionSummary:
+      type: object
+      properties:
+        steps:
+          type: integer
+        slaBreaches:
+          type: integer
+        errors:
+          type: integer
+        avgDurationMs:
+          type: integer
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+
+security:
+  - basicAuth: []
+
+paths:
+  /api/executions/{suiteId}/start:
+    post:
+      summary: Запуск тестовой сессии
+      parameters:
+        - name: suiteId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartRequest'
+      responses:
+        '200':
+          description: Тест успешно завершён (SUCCESS)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionView'
+        '400':
+          description: Ошибка валидации входных параметров
+        '404':
+          description: Сценарий не найден
+        '409':
+          description: BPMN-схема не развёрнута в движке
+        '422':
+          description: Тест завершён с ошибкой шага (FAILED)
+
+  /api/executions:
+    get:
+      summary: Список тестовых сессий с фильтрацией
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [CREATED, RUNNING, WAITING_SLA, SUCCESS, FAILED]
+        - name: suiteId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+      responses:
+        '200':
+          description: Список сессий
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExecutionView'
+
+  /api/executions/{id}:
+    get:
+      summary: Получение сессии по идентификатору
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Данные сессии
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionView'
+        '404':
+          description: Сессия не найдена
+
+  /api/executions/{id}/status:
+    patch:
+      summary: Ручная смена статуса сессии
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusRequest'
+      responses:
+        '200':
+          description: Статус обновлён
+        '409':
+          description: Недопустимый переход конечного автомата
+
+  /api/reports/executions/{id}/logs:
+    get:
+      summary: Пошаговая HTTP/SQL-трассировка сессии
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: slaBreachOnly
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Список логов транзакций
+
+  /api/reports/executions/{id}/summary:
+    get:
+      summary: Аналитическая сводка по сессии
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Сводные метрики выполнения
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionSummary'

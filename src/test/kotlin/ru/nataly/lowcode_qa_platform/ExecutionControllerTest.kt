@@ -22,6 +22,7 @@ import ru.nataly.lowcode_qa_platform.service.TestExecutionService
 import ru.nataly.lowcode_qa_platform.web.controller.ExecutionController
 import ru.nataly.lowcode_qa_platform.web.handler.ApiErrorHandler
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.util.*
 
 class ExecutionControllerTest {
@@ -49,7 +50,7 @@ class ExecutionControllerTest {
     }
 
     private fun execution(s: ExecutionStatus) =
-        TestExecution(id, suite, "Manual", s, LocalDateTime.now(), null)
+        TestExecution(id, suite, "Manual", s, OffsetDateTime.now(), null)
 
     @Test
     fun `запуск с корректными данными возвращает 200 и статус SUCCESS`() {
